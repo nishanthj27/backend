@@ -49,39 +49,48 @@ services:
     startCommand: celery -A app.workers.celery_app worker --loglevel=info --queues pipeline,cloud --concurrency 1
     rootDir: backend
     envVars:
-      - fromService:
+      - key: SUPABASE_URL
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: SUPABASE_URL
-      - fromService:
+      - key: SUPABASE_SERVICE_KEY
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: SUPABASE_SERVICE_KEY
-      - fromService:
+      - key: REDIS_URL
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: REDIS_URL
-      - fromService:
+      - key: GROQ_API_KEY
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: GROQ_API_KEY
-      - fromService:
+      - key: GOOGLE_API_KEY_1
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: GOOGLE_API_KEY_1
-      - fromService:
+      - key: PEXELS_API_KEY
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: PEXELS_API_KEY
-      - fromService:
+      - key: CLOUDINARY_CLOUD_NAME
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: CLOUDINARY_CLOUD_NAME
-      - fromService:
+      - key: CLOUDINARY_API_KEY
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: CLOUDINARY_API_KEY
-      - fromService:
+      - key: CLOUDINARY_API_SECRET
+        fromService:
           name: videoforge-api
           type: web
           envVarKey: CLOUDINARY_API_SECRET
