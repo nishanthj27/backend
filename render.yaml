@@ -1,0 +1,87 @@
+services:
+  # ── FastAPI Backend ──────────────────────────────────────────
+  - type: web
+    name: videoforge-api
+    runtime: python
+    region: oregon
+    plan: free                    # 0.1 CPU, 512MB RAM — API only, no FFmpeg
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    rootDir: backend
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY_1
+        sync: false
+      - key: PEXELS_API_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true       # auto-generate secure key
+      - key: ALLOWED_ORIGINS
+        value: '["https://your-app.vercel.app"]'
+    healthCheckPath: /health
+
+  # ── Celery Worker (optional — can also run locally) ─────────
+  # NOTE: Free Render workers sleep after 15min of inactivity.
+  # For production, use local_worker.py on your own machine.
+  - type: worker
+    name: videoforge-celery
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: celery -A app.workers.celery_app worker --loglevel=info --queues pipeline,cloud --concurrency 1
+    rootDir: backend
+    envVars:
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: SUPABASE_URL
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: SUPABASE_SERVICE_KEY
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: REDIS_URL
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: GROQ_API_KEY
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: GOOGLE_API_KEY_1
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: PEXELS_API_KEY
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: CLOUDINARY_CLOUD_NAME
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: CLOUDINARY_API_KEY
+      - fromService:
+          name: videoforge-api
+          type: web
+          envVarKey: CLOUDINARY_API_SECRET

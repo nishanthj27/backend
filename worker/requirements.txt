@@ -1,0 +1,29 @@
+# VideoForge Local Worker — Python dependencies
+# Run on your local machine (NOT on Render free tier)
+
+# ── API clients ───────────────────────────────────────────────
+supabase==2.9.0
+cloudinary==1.41.0
+groq==0.11.0
+google-genai==0.8.0
+edge-tts==7.0.2
+requests==2.32.3
+
+# ── Speech recognition (Whisper — local, free) ───────────────
+# Optional: install only if your local pipeline uses Whisper timing.
+# openai-whisper currently fails to build on some Windows setups due to
+# setuptools/pkg_resources changes in isolated build environments.
+# To install manually if needed:
+#   pip install "setuptools<81" wheel
+#   pip install --no-build-isolation openai-whisper==20240930
+#   pip install torch==2.4.0+cpu --index-url https://download.pytorch.org/whl/cpu
+
+# ── Audio/video metadata ──────────────────────────────────────
+# FFmpeg must be installed separately: https://ffmpeg.org/download.html
+
+# ── Utilities ─────────────────────────────────────────────────
+python-dotenv==1.0.1
+numpy<2
+
+# NOTE: If you install Whisper manually, use CPU-only torch to reduce size:
+# pip install torch==2.4.0+cpu --index-url https://download.pytorch.org/whl/cpu

@@ -1,0 +1,28 @@
+# VideoForge Backend — Python dependencies
+
+# ── Framework ─────────────────────────────────────────────────
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+pydantic-settings==2.5.2
+
+# ── Supabase ──────────────────────────────────────────────────
+supabase==2.9.0
+
+# ── Task queue ────────────────────────────────────────────────
+celery[redis]==5.4.0
+redis==5.1.1
+kombu==5.3.7
+
+# ── AI services ───────────────────────────────────────────────
+groq==0.11.0
+google-genai==0.8.0          # Gemini TTS
+edge-tts==7.0.2              # Free TTS fallback
+
+# ── Media / Storage ───────────────────────────────────────────
+cloudinary==1.41.0
+requests==2.32.3
+
+# ── Utilities ─────────────────────────────────────────────────
+python-dotenv==1.0.1
+httpx==0.27.2
