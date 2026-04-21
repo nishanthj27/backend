@@ -5,6 +5,7 @@ All secrets come from environment variables / .env file.
 
 from functools import lru_cache
 from typing import List
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -62,13 +63,35 @@ class Settings(BaseSettings):
     MAX_JOBS_PER_USER_FREE: int = 5       # free-tier cap
     MAX_JOBS_PER_USER_PRO: int = 100
 
+    @staticmethod
+    def _clean_env_value(value: str) -> str:
+        cleaned = (value or "").strip()
+        if "#" in cleaned:
+            cleaned = cleaned.split("#", 1)[0].strip()
+        return cleaned
+
+    @staticmethod
+    def _normalize_redis_url(url: str) -> str:
+        cleaned = Settings._clean_env_value(url)
+        if not cleaned:
+            return cleaned
+
+        parts = urlsplit(cleaned)
+        if parts.scheme != "rediss":
+            return cleaned
+
+        params = dict(parse_qsl(parts.query, keep_blank_values=True))
+        params.setdefault("ssl_cert_reqs", "CERT_NONE")
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
+
     @property
     def redis_url(self) -> str:
-        return self.REDIS_URL
+        return self._normalize_redis_url(self.REDIS_URL)
 
     @property
     def celery_backend(self) -> str:
-        return self.CELERY_RESULT_BACKEND or self.REDIS_URL
+        backend = self._clean_env_value(self.CELERY_RESULT_BACKEND)
+        return self._normalize_redis_url(backend or self.REDIS_URL)
 
     @property
     def google_api_keys(self) -> list[str]:

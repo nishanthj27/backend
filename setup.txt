@@ -1,0 +1,33 @@
+How to run locally (full stack)
+
+1. Database setup (once)
+Run migration SQL from 001_initial.sql in Supabase SQL editor.
+This creates jobs table, RLS, and realtime settings needed by job progress UI.
+2. Backend env
+Fill .env using .env.example.
+Keep APP_ENV as development.
+Ensure ALLOWED_ORIGINS includes http://localhost:3000.
+Ensure REDIS_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY are valid.
+3. Start backend API
+From backend folder:
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+Verify:
+http://localhost:8000/health
+http://localhost:8000/api/docs
+Entry verified in main.py.
+4. Start Celery worker (second terminal)
+From backend folder with same venv active:
+celery -A app.workers.celery_app worker --loglevel=info --queues pipeline,cloud --concurrency 2
+Queue config is in celery_app.py.
+5. Frontend env and run
+Fill .env.local from .env.example:
+NEXT_PUBLIC_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY
+NEXT_PUBLIC_API_URL=http://localhost:8000
+From frontend folder:
+npm install
+npm run dev
+Open http://localhost:3000.

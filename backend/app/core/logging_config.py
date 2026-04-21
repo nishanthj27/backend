@@ -15,6 +15,14 @@ def setup_logging():
         ],
     )
 
-    # Silence noisy libraries
-    for lib in ("httpx", "httpcore", "supabase", "celery.utils.functional"):
+    # Silence noisy libraries (especially HTTP/2 header debug dumps)
+    for lib in (
+        "httpx",
+        "httpcore",
+        "hpack",
+        "h2",
+        "hyperframe",
+        "supabase",
+        "celery.utils.functional",
+    ):
         logging.getLogger(lib).setLevel(logging.WARNING)

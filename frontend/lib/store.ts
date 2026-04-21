@@ -25,10 +25,19 @@ export const useAuthStore = create<AuthState>((set) => ({
   init: () => {
     const supabase = createClient();
 
-    // Hydrate on mount
-    supabase.auth.getUser().then(({ data }) => {
-      set({ user: data.user, loading: false });
-    });
+    // Hydrate from local session first; if auth refresh fails, fall back to signed-out state.
+    void (async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) {
+          set({ user: null, loading: false });
+          return;
+        }
+        set({ user: data.session?.user ?? null, loading: false });
+      } catch {
+        set({ user: null, loading: false });
+      }
+    })();
 
     // Subscribe to auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {

@@ -10,6 +10,7 @@ AIService — wraps Groq API (LLaMA 3.1) for all LLM tasks:
 Groq free tier: 14,400 req/day, ~6,000 tokens/min — more than enough.
 """
 
+import ast
 import json
 import logging
 import re
@@ -48,9 +49,79 @@ class AIService:
         """LLM call that expects JSON output."""
         system_json = system + "\n\nIMPORTANT: Respond with valid JSON ONLY. No markdown, no explanation."
         raw = await self._chat(system_json, user, temperature, max_tokens=2048)
-        # Strip any residual markdown fences
-        raw = re.sub(r"```json|```", "", raw).strip()
-        return json.loads(raw)
+        return self._parse_llm_json(raw)
+
+    def _parse_llm_json(self, raw: str) -> dict:
+        """Best-effort JSON parser for imperfect LLM responses."""
+        # Strip markdown fences and trim noise.
+        text = re.sub(r"```json|```", "", (raw or "")).strip()
+
+        # If the model prepends/appends prose, keep the first JSON object span.
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            text = text[start:end + 1]
+
+        # Common LLM JSON issue: trailing commas before } or ]
+        text = re.sub(r",\s*([}\]])", r"\1", text)
+
+        try:
+            return json.loads(text)
+        except Exception:
+            # Last-resort fallback: tolerate Python-like dict formatting.
+            try:
+                parsed = ast.literal_eval(text)
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception:
+                pass
+
+        logger.warning("Failed to parse LLM JSON. Raw (trimmed): %s", text[:400])
+        raise ValueError("LLM returned invalid JSON")
+
+    @staticmethod
+    def _fallback_keywords(script_chunk: str) -> list[str]:
+        """Deterministic fallback keywords when LLM JSON output is invalid."""
+        text = (script_chunk or "").lower()
+        keywords = []
+
+        # Map common education terms to visual-friendly search phrases.
+        term_map = [
+            ("chemistry", "chemistry lab"),
+            ("physics", "physics classroom"),
+            ("biology", "biology microscope"),
+            ("math", "math classroom"),
+            ("mathematics", "math classroom"),
+            ("computer", "computer classroom"),
+            ("science", "science classroom"),
+            ("textbook", "textbook closeup"),
+            ("student", "students studying"),
+            ("teacher", "teacher explaining"),
+            ("school", "school classroom"),
+        ]
+        for token, phrase in term_map:
+            if token in text and phrase not in keywords:
+                keywords.append(phrase)
+            if len(keywords) >= 3:
+                break
+
+        defaults = ["students studying", "textbook closeup", "school classroom"]
+        for d in defaults:
+            if d not in keywords:
+                keywords.append(d)
+            if len(keywords) >= 3:
+                break
+
+        return keywords[:3]
+
+    @staticmethod
+    def _normalize_keyword_list(value: object) -> list[str]:
+        if not isinstance(value, list):
+            return ["students studying", "textbook closeup", "school classroom"]
+        cleaned = [str(v).strip() for v in value if str(v).strip()]
+        if not cleaned:
+            return ["students studying", "textbook closeup", "school classroom"]
+        return cleaned[:3]
 
     # ── Script generation ─────────────────────────────────────────────
 
@@ -89,15 +160,19 @@ The video explains how to download the 2026-2027 academic year {subject} textboo
 
     async def extract_keywords(self, script_chunk: str) -> list[str]:
         """Extract 3-5 visual search keywords for a script chunk."""
-        data = await self._chat_json(
-            system="""You extract visual search keywords from educational YouTube script chunks.
+        try:
+            data = await self._chat_json(
+                system="""You extract visual search keywords from educational YouTube script chunks.
 Return JSON: {"keywords": ["2-4 word phrase", ...]} with exactly 3-5 items.
 Keywords must be concrete visuals (what a camera can show).
 Only English output, no abstract concepts.""",
-            user=f"Script chunk:\n{script_chunk}",
-            temperature=0.2,
-        )
-        return data.get("keywords", ["student studying", "textbook", "education"])
+                user=f"Script chunk:\n{script_chunk}",
+                temperature=0.2,
+            )
+            return self._normalize_keyword_list(data.get("keywords", []))
+        except Exception as exc:
+            logger.warning("extract_keywords fallback used: %s", exc)
+            return self._fallback_keywords(script_chunk)
 
     # ── SEO optimization ──────────────────────────────────────────────
 
@@ -168,15 +243,22 @@ Maintain the same subject and key information.""",
     async def batch_keywords(self, chunks: list[str]) -> list[list[str]]:
         """Process multiple chunks in one LLM call."""
         numbered = "\n".join(f"{i+1}. {c}" for i, c in enumerate(chunks))
-        data = await self._chat_json(
-            system=f"""Return JSON: {{"results": [["kw1","kw2","kw3"], ...]}}
+        try:
+            data = await self._chat_json(
+                system=f"""Return JSON: {{"results": [["kw1","kw2","kw3"], ...]}}
 Exactly {len(chunks)} inner arrays.
 Each array: 3 English visual search phrases (2-4 words each) for stock video sites.
 Understand Tamil/Tanglish input, output English only.""",
-            user=f"Chunks:\n{numbered}",
-            temperature=0.2,
-        )
-        results = data.get("results", [])
+                user=f"Chunks:\n{numbered}",
+                temperature=0.2,
+            )
+            results = data.get("results", [])
+        except Exception as exc:
+            logger.warning("Batch keyword JSON parse failed, using deterministic fallback: %s", exc)
+            results = [self._fallback_keywords(c) for c in chunks]
+
+        results = [self._normalize_keyword_list(r) for r in results]
+
         # Pad/trim to match input length
         while len(results) < len(chunks):
             results.append(["education", "student learning", "textbook"])

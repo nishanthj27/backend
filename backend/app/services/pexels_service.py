@@ -53,6 +53,11 @@ class PexelsService:
         for video in videos:
             for vf in video.get("video_files", []):
                 w, h = vf.get("width", 0), vf.get("height", 1)
+                try:
+                    w = int(w or 0)
+                    h = int(h or 1)
+                except Exception:
+                    w, h = 0, 1
                 if h == 0:
                     continue
                 ratio = w / h
@@ -66,7 +71,8 @@ class PexelsService:
                     score += 5
                 elif w >= 1280:
                     score += 3
-                if "HD" in vf.get("quality", ""):
+                quality = str(vf.get("quality") or "")
+                if "HD" in quality.upper():
                     score += 2
 
                 scored.append((score, video, vf))
@@ -86,7 +92,9 @@ class PexelsService:
         if not video_data:
             return None
 
-        url = video_data["file"]["link"]
+        url = (video_data.get("file") or {}).get("link")
+        if not url:
+            return None
         filename = f"{job_id}_scene_{scene_idx:04d}.mp4"
         filepath = os.path.join(CACHE_DIR, filename)
 
